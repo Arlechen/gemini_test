@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>粒子文字特效 - 仿B站风格</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: #000;
+        overflow: hidden;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+      }
+      canvas {
+        display: block;
+      }
+      .controls {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: rgba(20, 20, 20, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      .controls label {
+        color: rgba(255, 255, 255, 0.8);
+        font: 12px/1.1 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        letter-spacing: 0.2px;
+        user-select: none;
+        white-space: nowrap;
+      }
+      .controls input {
+        width: min(60vw, 420px);
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        outline: none;
+        background: rgba(0, 0, 0, 0.35);
+        color: rgba(255, 255, 255, 0.92);
+        font: 14px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      }
+      .controls input::placeholder {
+        color: rgba(255, 255, 255, 0.45);
+      }
+      .palette {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: rgba(20, 20, 20, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      .palette .hint {
+        color: rgba(255, 255, 255, 0.75);
+        font: 12px/1.1 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        letter-spacing: 0.2px;
+        user-select: none;
+        white-space: nowrap;
+        margin-right: 2px;
+      }
+      .swatches {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .swatch {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        cursor: pointer;
+        position: relative;
+      }
+      .swatch input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        margin: 0;
+      }
+      .swatch.is-active {
+        outline: 2px solid rgba(255, 255, 255, 0.85);
+        outline-offset: 2px;
+      }
+      .divider {
+        width: 1px;
+        height: 18px;
+        background: rgba(255, 255, 255, 0.14);
+        margin: 0 2px;
+      }
+      .spacing {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: 2px;
+      }
+      .stepper {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(0, 0, 0, 0.25);
+      }
+      .stepper button {
+        width: 26px;
+        height: 26px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(0, 0, 0, 0.2);
+        color: rgba(255, 255, 255, 0.9);
+        font: 16px/1 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        cursor: pointer;
+      }
+      .stepper button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .stepper .value {
+        min-width: 22px;
+        text-align: center;
+        color: rgba(255, 255, 255, 0.85);
+        font: 12px/1 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        user-select: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="controls">
+      <label for="textInput">文字</label>
+      <input
+        id="textInput"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="输入内容，例如：GEMINI"
+      />
+    </div>
+    <div class="palette" aria-label="粒子颜色">
+      <div class="hint">颜色</div>
+      <div class="swatches" id="swatches"></div>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="spacing">
+        <div class="hint">间隙</div>
+        <div class="stepper" aria-label="粒子间隙">
+          <button id="spacingMinus" type="button" aria-label="减小间隙">-</button>
+          <div id="spacingValue" class="value">2</div>
+          <button id="spacingPlus" type="button" aria-label="增大间隙">+</button>
+        </div>
+      </div>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="spacing">
+        <div class="hint">字号</div>
+        <div class="stepper" aria-label="字体大小">
+          <button id="fontMinus" type="button" aria-label="减小字号">-</button>
+          <div id="fontValue" class="value">190</div>
+          <button id="fontPlus" type="button" aria-label="增大字号">+</button>
+        </div>
+      </div>
+    </div>
+    <canvas id="particleCanvas"></canvas>
+
+    <script>
+      const textInput = document.getElementById("textInput");
+      const controls = document.querySelector(".controls");
+      const swatches = document.getElementById("swatches");
+      const spacingMinus = document.getElementById("spacingMinus");
+      const spacingPlus = document.getElementById("spacingPlus");
+      const spacingValue = document.getElementById("spacingValue");
+      const fontMinus = document.getElementById("fontMinus");
+      const fontPlus = document.getElementById("fontPlus");
+      const fontValue = document.getElementById("fontValue");
+      const canvas = document.getElementById("particleCanvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+      let particles = [];
+      const mouse = { x: null, y: null, radius: 100 };
+      let safeTop = 0;
+      let safeBottom = 0;
+
+      // 配置参数
+      const config = {
+        text: "GEMINI", // 你想显示的文字
+        fontFamilyText:
+          'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+        fontFamilyEmoji:
+          '"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif',
+        maxFontSize: 190,
+        minFontSize: 72,
+        maxFontMin: 90,
+        maxFontMax: 320,
+        particleSpacing: 2, // 粒子密度，越小越密
+        spacingMin: 1,
+        spacingMax: 7,
+        sampleLumaThreshold: 130,
+        mouseRepel: 3, // 鼠标排斥力度（保留字段，便于扩展）
+        returnSpeed: 0.05, // 粒子返回原位的速度
+        colors: ["#FF3B30", "#FF9500", "#FFCC00", "#34C759", "#007AFF", "#AF52DE"],
+        colorIndex: 4,
+      };
+
+      function updateSafeTop() {
+        const rect = controls.getBoundingClientRect();
+        safeTop = Math.max(0, rect.bottom + 18);
+      }
+      function updateSafeBottom() {
+        const palette = document.querySelector(".palette");
+        const rect = palette.getBoundingClientRect();
+        safeBottom = Math.max(0, canvas.height - rect.top + 18);
+      }
+      function updateSafeZones() {
+        updateSafeTop();
+        updateSafeBottom();
+      }
+
+      function applyActiveSwatch() {
+        const nodes = swatches.querySelectorAll(".swatch");
+        nodes.forEach((n, idx) => n.classList.toggle("is-active", idx === config.colorIndex));
+      }
+
+      function setupSwatches() {
+        swatches.innerHTML = "";
+        config.colors.forEach((hex, idx) => {
+          const label = document.createElement("label");
+          label.className = "swatch" + (idx === config.colorIndex ? " is-active" : "");
+          label.style.background = hex;
+          label.title = hex;
+
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = "macaron";
+          input.value = String(idx);
+          input.checked = idx === config.colorIndex;
+          input.addEventListener("change", () => {
+            config.colorIndex = idx;
+            applyActiveSwatch();
+            for (let i = 0; i < particles.length; i++) particles[i].color = pickParticleColor();
+          });
+
+          label.appendChild(input);
+          swatches.appendChild(label);
+        });
+      }
+
+      function pickParticleColor() {
+        const base = config.colors[config.colorIndex] || "#007AFF";
+        // 较高亮度变化，让颜色更艳丽但不刺眼
+        const jitter = Math.floor(Math.random() * 46) - 8; // -8..37
+        const [r, g, b] = hexToRgb(base);
+        const rr = clamp255(r + jitter);
+        const gg = clamp255(g + jitter);
+        const bb = clamp255(b + jitter);
+        return `rgb(${rr}, ${gg}, ${bb})`;
+      }
+      function clamp255(v) {
+        return Math.max(0, Math.min(255, v | 0));
+      }
+      function hexToRgb(hex) {
+        const h = (hex || "").replace("#", "").trim();
+        const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+        const n = parseInt(full, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function updateSpacingUI() {
+        spacingValue.textContent = String(config.particleSpacing);
+        spacingMinus.disabled = config.particleSpacing <= config.spacingMin;
+        spacingPlus.disabled = config.particleSpacing >= config.spacingMax;
+      }
+
+      function setSpacing(next) {
+        config.particleSpacing = clamp(next, config.spacingMin, config.spacingMax);
+        updateSpacingUI();
+        createParticles();
+      }
+
+      function updateFontUI() {
+        fontValue.textContent = String(config.maxFontSize);
+        fontMinus.disabled = config.maxFontSize <= config.maxFontMin;
+        fontPlus.disabled = config.maxFontSize >= config.maxFontMax;
+      }
+
+      function setMaxFontSize(next) {
+        config.maxFontSize = clamp(next, config.maxFontMin, config.maxFontMax);
+        updateFontUI();
+        createParticles();
+      }
+
+      window.addEventListener("mousemove", (e) => {
+        if (e.target && e.target.closest && e.target.closest(".controls")) return;
+        if (e.target && e.target.closest && e.target.closest(".palette")) return;
+        mouse.x = e.x;
+        mouse.y = e.y;
+      });
+      window.addEventListener(
+        "touchmove",
+        (e) => {
+          if (e.target && e.target.closest && e.target.closest(".controls")) return;
+          if (e.target && e.target.closest && e.target.closest(".palette")) return;
+          const t = e.touches && e.touches[0];
+          if (!t) return;
+          mouse.x = t.clientX;
+          mouse.y = t.clientY;
+        },
+        { passive: true }
+      );
+      window.addEventListener("mouseleave", () => {
+        mouse.x = null;
+        mouse.y = null;
+      });
+      controls.addEventListener("mouseenter", () => {
+        mouse.x = null;
+        mouse.y = null;
+      });
+      document.querySelector(".palette").addEventListener("mouseenter", () => {
+        mouse.x = null;
+        mouse.y = null;
+      });
+
+      function initCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        updateSafeZones();
+      }
+
+      function computeFontSize(text) {
+        const t = (text || " ").trim() || " ";
+        const targetWidth = canvas.width * 0.86;
+        let size = config.maxFontSize;
+        for (let i = 0; i < 12; i++) {
+          ctx.font = buildFont(t, size);
+          const w = ctx.measureText(t).width;
+          if (w <= targetWidth) break;
+          const ratio = targetWidth / Math.max(1, w);
+          size = Math.floor(size * ratio);
+          if (size <= config.minFontSize) return config.minFontSize;
+        }
+        return Math.max(config.minFontSize, Math.min(config.maxFontSize, size));
+      }
+
+      function hasEmoji(text) {
+        try {
+          return /\p{Extended_Pictographic}/u.test(text);
+        } catch {
+          return /[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(text);
+        }
+      }
+
+      function buildFont(text, sizePx) {
+        if (hasEmoji(text)) {
+          // Emoji 字体通常不支持超粗字重，用正常字重能更稳定地渲染到 Canvas
+          return `${sizePx}px ${config.fontFamilyEmoji}`;
+        }
+        return `900 ${sizePx}px ${config.fontFamilyText}`;
+      }
+
+      class Particle {
+        constructor(x, y) {
+          // 初始位置避开顶部输入框区域，减少“粒子跑到输入框附近”的观感
+          this.x = Math.random() * canvas.width;
+          const minY = safeTop;
+          const maxY = Math.max(minY + 1, canvas.height - safeBottom);
+          this.y = minY + Math.random() * Math.max(1, maxY - minY);
+          this.baseX = x; // 目标X坐标
+          this.baseY = y; // 目标Y坐标
+          this.size = 1.1;
+          this.color = pickParticleColor();
+          this.density = Math.random() * 30 + 1;
+        }
+
+        draw() {
+          ctx.fillStyle = this.color;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        update() {
+          if (mouse.x === null || mouse.y === null) {
+            if (this.x !== this.baseX) {
+              const backDx = this.x - this.baseX;
+              this.x -= backDx * config.returnSpeed;
+            }
+            if (this.y !== this.baseY) {
+              const backDy = this.y - this.baseY;
+              this.y -= backDy * config.returnSpeed;
+            }
+            if (this.y < safeTop) this.y = safeTop;
+            if (this.y > canvas.height - safeBottom) this.y = canvas.height - safeBottom;
+            return;
+          }
+
+          const dx = mouse.x - this.x;
+          const dy = mouse.y - this.y;
+          const distance = Math.sqrt(dx * dx + dy * dy) || 0.0001;
+          const forceDirectionX = dx / distance;
+          const forceDirectionY = dy / distance;
+          const maxDistance = mouse.radius;
+          const force = (maxDistance - distance) / maxDistance;
+          const directionX = forceDirectionX * force * this.density;
+          const directionY = forceDirectionY * force * this.density;
+
+          if (distance < mouse.radius) {
+            this.x -= directionX;
+            this.y -= directionY;
+          } else {
+            if (this.x !== this.baseX) {
+              const backDx = this.x - this.baseX;
+              this.x -= backDx * config.returnSpeed;
+            }
+            if (this.y !== this.baseY) {
+              const backDy = this.y - this.baseY;
+              this.y -= backDy * config.returnSpeed;
+            }
+          }
+          if (this.y < safeTop) this.y = safeTop;
+          if (this.y > canvas.height - safeBottom) this.y = canvas.height - safeBottom;
+        }
+      }
+
+      function createParticles() {
+        particles = [];
+        updateSafeZones();
+        // 生成文字粒子前先清空，避免把上一帧粒子也采样进去
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "white";
+        const t = config.text;
+        const fontSize = computeFontSize(t);
+        ctx.font = buildFont(t, fontSize);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const textY = Math.max(safeTop + fontSize * 0.65, canvas.height * 0.54);
+        ctx.fillText(t, canvas.width / 2, textY);
+
+        const textCoordinates = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const data = textCoordinates.data;
+        const w = textCoordinates.width;
+        const thr3 = config.sampleLumaThreshold * 3;
+        for (let y = 0, y2 = textCoordinates.height; y < y2; y += config.particleSpacing) {
+          for (let x = 0, x2 = textCoordinates.width; x < x2; x += config.particleSpacing) {
+            const i = y * 4 * w + x * 4;
+            const a = data[i + 3];
+            if (a <= 32) continue;
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            if (r + g + b >= thr3) particles.push(new Particle(x, y));
+          }
+        }
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < particles.length; i++) {
+          particles[i].draw();
+          particles[i].update();
+        }
+        requestAnimationFrame(animate);
+      }
+
+      initCanvas();
+      setupSwatches();
+      updateSpacingUI();
+      updateFontUI();
+      spacingMinus.addEventListener("click", () => setSpacing(config.particleSpacing - 1));
+      spacingPlus.addEventListener("click", () => setSpacing(config.particleSpacing + 1));
+      fontMinus.addEventListener("click", () => setMaxFontSize(config.maxFontSize - 10));
+      fontPlus.addEventListener("click", () => setMaxFontSize(config.maxFontSize + 10));
+      textInput.value = config.text;
+      textInput.addEventListener("input", () => {
+        config.text = textInput.value.trim() || " ";
+        createParticles();
+      });
+      createParticles();
+      animate();
+
+      window.addEventListener("resize", () => {
+        initCanvas();
+        createParticles();
+      });
+    </script>
+  </body>
+</html>
